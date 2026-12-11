@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+*.py[cod]
+*.save
+
+# Raw CIC-DDoS2019 source files are several gigabytes and exceed GitHub's
+# regular Git file-size limit. Keep processed data and trained artifacts.
+datasets/CIC-DDoS2019/
+
+# Generated live-capture log can contain network addresses and grows continuously.
+data/traffic.csv
+
