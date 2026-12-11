@@ -10,14 +10,80 @@ malware is present.
 
 ## What you need
 
-- A Linux computer (these instructions are for Ubuntu or Debian).
+- A Windows 10/11 or Linux computer.
 - An internet connection.
-- A terminal.
-- Your computer account password, if Linux asks for it to allow packet capture.
+- Git and 64-bit Python 3.13.
+- Packet-capture permission:
+  - Linux: your account password for `sudo`.
+  - Windows: Npcap and an Administrator terminal.
 
-## 1. Install the basic tools
+## Windows 10/11
 
-Open a terminal and paste these commands one at a time:
+### 1. Install the required programs
+
+Install these before continuing:
+
+1. **Python 3.13, 64-bit:** <https://www.python.org/downloads/windows/>. During
+   setup, select **Add python.exe to PATH**.
+2. **Git for Windows:** <https://git-scm.com/download/win>.
+3. **Npcap:** <https://npcap.com/#download>. Scapy needs Npcap to capture
+   packets. Use the normal Npcap installation options; Scapy advises turning
+   **off** WinPcap API-compatible mode. Restart Windows if the installer asks.
+
+### 2. Download the project and install its Python packages
+
+Open PowerShell (a normal, non-Administrator window is fine for this step) and
+paste these commands:
+
+```powershell
+git clone https://github.com/Subhamrana007/network-monitor.git
+cd network-monitor
+py -3.13 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install --upgrade pip
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+```
+
+### 3. Find the name of your network interface
+
+In the same PowerShell window, run:
+
+```powershell
+.\.venv\Scripts\python.exe -c "from scapy.all import get_if_list; print(*get_if_list(), sep='\n')"
+```
+
+Copy the name of the Wi-Fi or Ethernet interface connected to your network.
+Use that exact name in the next step. Do not select a loopback interface; it is
+the computer talking to itself.
+
+### 4. Start monitoring as Administrator
+
+1. Open the Start menu.
+2. Type **PowerShell**.
+3. Right-click **Windows PowerShell** and choose **Run as administrator**.
+4. In that window, go to the project folder. If you cloned it into your home
+   folder, run:
+
+   ```powershell
+   cd "$HOME\network-monitor"
+   ```
+
+5. Start the monitor, replacing the example name with the interface name you
+   copied:
+
+   ```powershell
+   .\.venv\Scripts\python.exe main.py --interface "YOUR_INTERFACE_NAME"
+   ```
+
+Keep the Administrator PowerShell window open while monitoring. This project
+currently starts both packet capture and the dashboard from that window, so
+both run with Administrator permissions. Only run code you trust, and close
+the monitor when you are finished.
+
+## Linux (Ubuntu or Debian)
+
+### 1. Install the required programs
+
+Open a terminal and paste:
 
 ```bash
 sudo apt update
@@ -27,30 +93,18 @@ sudo apt install -y git python3 python3-venv python3-pip
 If Linux asks for your password, type it and press Enter. The password may not
 appear on the screen while you type; that is normal.
 
-## 2. Download the project
+### 2. Download the project and install its Python packages
 
 ```bash
 git clone https://github.com/Subhamrana007/network-monitor.git
 cd network-monitor
-```
-
-Keep this terminal open. The next commands must be run inside the project folder.
-
-## 3. Set up the project
-
-Paste these commands:
-
-```bash
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install --upgrade pip
 pip install -r requirements.txt
 ```
 
-The `(.venv)` text at the beginning of your terminal prompt means the project
-environment is active.
-
-## 4. Find your network interface
+### 3. Find your network interface
 
 Run:
 
@@ -62,29 +116,27 @@ Look for the interface marked `UP` that is connected to your network. Common
 names look like `wlp4s0` (Wi-Fi) or `eth0`/`enp...` (wired). Do not choose `lo`;
 that is the computer talking to itself.
 
-## 5. Start monitoring
+### 4. Start monitoring
 
-Replace `wlp4s0` below with the interface name you found:
+Replace `wlp4s0` with the interface name you found:
 
 ```bash
 python main.py --interface wlp4s0
 ```
 
-The program may ask for your Linux password to start packet capture. Enter it
-in the terminal. Leave this terminal open while monitoring.
+The program asks for your Linux password to start packet capture. Enter it in
+the terminal and leave the terminal open while monitoring.
 
-## 6. Open the dashboard
+## Open the dashboard and stop monitoring
 
-Open a web browser on the same computer and go to:
+On either system, open a web browser on the same computer and go to:
 
 <http://localhost:8501>
 
-The dashboard refreshes every few seconds and shows recent incoming and outgoing
-traffic, packet protocols, and alerts. It only displays the latest minute of
-traffic. If it says no live data is available, make sure the terminal running
-the monitor is still open and that you selected the correct network interface.
-
-To stop monitoring, go back to the terminal and press **Ctrl+C**.
+The dashboard refreshes every few seconds and shows recent incoming and
+outgoing traffic, packet protocols, and alerts. It only displays the latest
+minute of traffic. To stop monitoring, go back to the terminal running the
+program and press **Ctrl+C**.
 
 ## Alerts and privacy
 
@@ -108,23 +160,33 @@ dashboard.
 
 ## If something goes wrong
 
-- **`git`, `python3`, or `ip` is not found:** repeat Step 1, then close and reopen
-  the terminal.
-- **Permission or password message:** run the program from a normal terminal
-  and complete the password prompt there.
-- **No live data:** stop the program with Ctrl+C, check the interface name with
-  `ip -brief address`, then start it again with that name.
-- **The page does not open:** make sure the monitor is still running in the
-  terminal and try <http://localhost:8501> again.
-- **Port 8501 is already in use:** stop any other running copy of this project
+- **Windows: `Npcap` or interface errors:** install Npcap, restart Windows if
+  needed, and run the interface-list command again.
+- **Windows: permission error:** start PowerShell with **Run as administrator**
+  and run the monitor command from there.
+- **Linux: `git`, `python3`, or `ip` is not found:** repeat the Linux install
+  step, then close and reopen the terminal.
+- **No live data:** stop the program with Ctrl+C, check that the correct
+  network interface is selected, and start it again.
+- **The page does not open:** make sure the monitor is still running and try
+  <http://localhost:8501> again.
+- **Port 8501 is already in use:** stop other running copies of this project
   with Ctrl+C, then start the monitor once.
 
 ## Run the checks
 
-With the project environment active, run:
+Linux, with the virtual environment active:
 
 ```bash
 python test_live_capture.py
 python test_all_detection.py
 python test_syn_detection.py
+```
+
+Windows, from the project folder:
+
+```powershell
+.\.venv\Scripts\python.exe test_live_capture.py
+.\.venv\Scripts\python.exe test_all_detection.py
+.\.venv\Scripts\python.exe test_syn_detection.py
 ```
