@@ -23,7 +23,7 @@ def stop_process(process: subprocess.Popen[bytes]) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Start DDoS packet detection and its dashboard."
+        description="Start live network monitoring and its dashboard."
     )
     parser.add_argument(
         "--interface",
@@ -44,6 +44,8 @@ def main() -> None:
         sudo = shutil.which("sudo")
         if sudo is None:
             parser.error("Packet capture needs root privileges; install/use sudo.")
+        print("Authenticating for packet capture...")
+        subprocess.run([sudo, "-v"], check=True)
         capture_command = [sudo, "-E", *capture_command]
 
     dashboard_command = [

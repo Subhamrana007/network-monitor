@@ -6,12 +6,13 @@ import json
 from pathlib import Path
 
 st.set_page_config(
-    page_title="DDoS Detection System",
+    page_title="Live Network Monitor",
     page_icon="🛡️",
     layout="wide"
 )
 
-CSV_FILE = Path(__file__).resolve().parents[1] / "data" / "traffic.csv"
+CSV_FILE = Path(__file__).resolve().parents[1] / "data" / "traffic_live.csv"
+LIVE_WINDOW_SECONDS = 60
 
 
 def load_data():
@@ -30,6 +31,9 @@ def load_data():
         )
 
         df = df.dropna(subset=["timestamp"])
+        if "direction" not in df.columns:
+            df["direction"] = "UNKNOWN"
+        df["direction"] = df["direction"].fillna("UNKNOWN")
 
         return df
 
@@ -48,30 +52,46 @@ def parse_alerts(value):
 @st.fragment(run_every="3s")
 def dashboard():
 
-    st.title("🛡️ Network DDoS Detection System")
-    st.caption("Real-time Network Intrusion Monitoring")
+    st.title("🛡️ Live Network Monitor")
+    st.caption(
+        "Live IPv4/IPv6 packet metadata with threshold-based traffic alerts. "
+        "Alerts indicate unusual volume, not confirmed malicious activity."
+    )
 
     df = load_data()
 
     if df.empty:
-        st.warning("Waiting for network traffic...")
+        st.warning(
+            "No live capture data yet. Start monitoring from a terminal with:"
+        )
+        st.code("python main.py --interface wlp4s0")
         return
 
     now = pd.Timestamp.now()
-    recent = df[df["timestamp"] >= now - pd.Timedelta(seconds=10)]
+    df = df[df["timestamp"] >= now - pd.Timedelta(seconds=LIVE_WINDOW_SECONDS)]
+    if df.empty:
+        st.warning(
+            f"No packets received in the last {LIVE_WINDOW_SECONDS} seconds. "
+            "Check that packet capture is running."
+        )
+        return
 
+    recent = df[df["timestamp"] >= now - pd.Timedelta(seconds=10)]
     total_packets = len(df)
     current_pps = len(recent) / 10
     unique_ips = df["source_ip"].nunique()
+    incoming = int((recent["direction"] == "INBOUND").sum())
+    outgoing = int((recent["direction"] == "OUTBOUND").sum())
 
     st.subheader("Network Overview")
 
-    c1, c2, c3, c4 = st.columns(4)
+    c1, c2, c3, c4, c5 = st.columns(5)
 
-    c1.metric("Total Packets", f"{total_packets:,}")
-    c2.metric("Current PPS", f"{current_pps:.1f}")
-    c3.metric("Unique Source IPs", unique_ips)
-    c4.metric("Recent Packets", len(recent))
+    c1.metric("Packets (last 60s)", f"{total_packets:,}")
+    c2.metric("Incoming (last 10s)", incoming)
+    c3.metric("Outgoing (last 10s)", outgoing)
+    c4.metric("Current PPS", f"{current_pps:.1f}")
+    c5.metric("Unique Source IPs", unique_ips)
 
     st.divider()
 
@@ -93,10 +113,11 @@ def dashboard():
 
     with right:
 
-        st.subheader("Traffic Over Time")
+        st.subheader("Traffic Over Time by Direction")
 
         traffic = (
             df.set_index("timestamp")
+            .groupby("direction")
             .resample("1s")
             .size()
             .reset_index(name="packets")
@@ -106,6 +127,7 @@ def dashboard():
             traffic,
             x="timestamp",
             y="packets",
+            color="direction",
             title="Packets per second"
         )
 
@@ -136,7 +158,7 @@ def dashboard():
 
     with right:
 
-        st.subheader("Security Alerts")
+        st.subheader("Traffic Alerts")
 
         all_alerts = []
 
@@ -148,6 +170,7 @@ def dashboard():
 
                     all_alerts.append({
                         "Time": row["timestamp"],
+                        "Direction": row.get("direction", "UNKNOWN"),
                         "Source IP": row["source_ip"],
                         "Alert": alert.get("type", "Unknown"),
                         "Severity": alert.get("severity", "Unknown")
@@ -176,6 +199,23 @@ def dashboard():
 
         else:
             st.success("No recorded detection alerts.")
+
+    st.divider()
+    st.subheader("Recent Packets")
+    packet_columns = [
+        "timestamp",
+        "direction",
+        "source_ip",
+        "destination_ip",
+        "protocol",
+        "packet_size",
+    ]
+    available_columns = [column for column in packet_columns if column in df]
+    st.dataframe(
+        df[available_columns].tail(100).iloc[::-1],
+        use_container_width=True,
+        hide_index=True,
+    )
 
     st.caption("Dashboard refreshes every 3 seconds.")
 
